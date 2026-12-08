@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src {{webviewCspSource}} 'unsafe-inline'; img-src data:; script-src 'nonce-{{nonce}}';">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <link rel="stylesheet" href="{{styleUri}}">
+  <title>Manage Snippets</title>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Browser Injector</h1>
+      <p id="status">Loading snippets…</p>
+    </div>
+    <button id="new">New snippet</button>
+  </header>
+  <section class="test-box">
+    <label for="test-url">Test a URL</label>
+    <div class="row">
+      <input id="test-url" type="url" placeholder="Defaults to the first open tab">
+      <button id="test">Test</button>
+    </div>
+  </section>
+  <details class="help"{{helpOpen}}>
+    <summary>Help and URL patterns</summary>
+    <div class="help-grid">
+      <section>
+        <h3>How it works</h3>
+        <p>Files in the snippets folder are watched live. CSS updates open tabs; JavaScript runs on the next page load. Connection status appears above.</p>
+      </section>
+      <section>
+        <h3>URL patterns</h3>
+        <table><tbody>{{examples}}</tbody></table>
+        <p><code>@exclude</code> always wins.</p>
+      </section>
+      <section>
+        <h3>Header keys</h3>
+        <p><code>@match</code>, <code>@exclude</code>, <code>@run-at</code> (start, end, idle), and <code>@disabled</code>.</p>
+      </section>
+      <section>
+        <h3>Order</h3>
+        <p>Files apply in case-sensitive filename order. Use numeric prefixes such as <code>10-base.css</code>.</p>
+      </section>
+      <section>
+        <h3>Limits</h3>
+        <p>Top frame and main world only. A new tab's first load is injected just after attach, so document-start timing can be late.</p>
+      </section>
+    </div>
+  </details>
+  <section class="table-wrap">
+    <table>
+      <thead><tr><th>Name</th><th>Type</th><th>Match / exclude</th><th>Open tabs</th><th>State</th><th>Actions</th></tr></thead>
+      <tbody id="snippets"></tbody>
+    </table>
+  </section>
+  <script nonce="{{nonce}}" src="{{scriptUri}}"></script>
+</body>
+</html>

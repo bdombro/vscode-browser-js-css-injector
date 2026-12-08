@@ -1,0 +1,109 @@
+{
+  "name": "vscode-browser-js-css-injector",
+  "displayName": "Browser JS/CSS Injector",
+  "description": "Inject per-site CSS and JavaScript into VS Code integrated-browser tabs.",
+  "version": "0.1.0",
+  "private": true,
+  "publisher": "bdombro",
+  "license": "ISC",
+  "engines": {
+    "vscode": "^1.95.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "extensionKind": [
+    "ui"
+  ],
+  "capabilities": {
+    "agentsWindow": {
+      "supported": true
+    }
+  },
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./dist/extension.js",
+  "files": [
+    "LICENSE",
+    "README.md",
+    "docs/**",
+    "dist/**",
+    "media/**"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "browserInjector.editSnippetForOpenTab",
+        "title": "Browser Injector: Edit Snippet for Open Tab"
+      },
+      {
+        "command": "browserInjector.newSnippetForOpenTab",
+        "title": "Browser Injector: New Snippet for Open Tab"
+      },
+      {
+        "command": "browserInjector.reloadMatchingTabs",
+        "title": "Browser Injector: Reload Matching Tabs"
+      },
+      {
+        "command": "browserInjector.manage",
+        "title": "Browser Injector: Manage Snippets"
+      },
+      {
+        "command": "browserInjector.enableDebuggingPort",
+        "title": "Browser Injector: Enable Debugging Port"
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "browserInjector",
+          "title": "Browser Injector",
+          "icon": "media/injector.svg"
+        }
+      ]
+    },
+    "views": {
+      "browserInjector": [
+        {
+          "id": "browserInjector.snippets",
+          "name": "Snippets"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Browser Injector",
+      "properties": {
+        "browserInjector.snippetsDir": {
+          "type": "string",
+          "default": "~/.config/vscode-browser-injector",
+          "description": "Folder containing .css and .js injector snippets."
+        },
+        "browserInjector.port": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 65535,
+          "description": "Optional override for the VS Code remote debugging port."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "compile": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "npm run compile && node --test dist/test/*.test.js",
+    "package": "npm run compile && vsce package --allow-missing-repository --out browser-js-css-injector.vsix",
+    "install:vscode": "npm run package && code --install-extension browser-js-css-injector.vsix --force",
+    "install:insiders": "npm run package && code-insiders --install-extension browser-js-css-injector.vsix --force"
+  },
+  "dependencies": {
+    "jsonc-parser": "^3.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.0",
+    "@types/vscode": "^1.95.0",
+    "@vscode/vsce": "^3.6.2",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.9.3"
+  }
+}

@@ -1,0 +1,89 @@
+# Browser JS/CSS Injector
+
+Per-site CSS and JavaScript for VS Code's integrated browser, the way Stylus or User JS and CSS work in Chrome. Snippets are plain files you edit in VS Code, and saving applies them.
+
+Status: complete. `docs/architecture.md` defines the implementation contract.
+
+## Why this exists
+
+The integrated browser is good enough now that real work happens in it: Jira, docs, dashboards, whatever page the agent opened next to your code. It doesn't run Chrome extensions, though. The sticky banner, the cramped layout, and the one button you click forty times a day all stay broken, and every userscript fix you rely on in Chrome is gone.
+
+VS Code can already expose its Chromium over a DevTools port. Add `"remote-debugging-port"` to `argv.json` and every browser tab can be reached from localhost. This extension uses that port: it watches a folder of snippet files and pushes the ones matching each tab's URL into the page. CSS updates while you type. JS runs on the next page load.
+
+## Install
+
+It isn't on the Marketplace. Build the `.vsix` and install it with [just](https://github.com/casey/just):
+
+```sh
+just install   # Insiders; or: just install vscode
+```
+
+That runs `npm install`, packages `browser-js-css-injector.vsix`, and installs it with `--force`, so rerun it to upgrade. `just` with no arguments lists the other tasks.
+
+Then open the DevTools port. Run `Browser Injector: Enable Debugging Port` from the Command Palette. It adds `"remote-debugging-port": "9333"` to your `argv.json` and keeps the file's comments. Quit VS Code completely and reopen it, because a window reload doesn't re-read `argv.json`. The status bar item shows the connection and how many tabs it's injecting into.
+
+## Managing snippets
+
+Snippets live in `~/.config/vscode-browser-injector/`, one `.css` or `.js` file each. The filename is the snippet's name. The Browser Injector view in the sidebar lists them.
+
+For the full picture, run `Browser Injector: Manage Snippets`. It opens a page listing every snippet with its type, `@match` patterns, on/off toggle, and the open tabs it matches right now. From there you can create, open, toggle, rename, duplicate, or delete snippets, or reload the tabs a snippet matches. It's a view over the folder: every button edits a file, and editing a file by hand updates the page. The page also has built-in help on how the extension works, URL patterns, and ordering, plus a "Test a URL" box that shows which snippets would run on a given page.
+
+### Add one
+
+Open the page in the integrated browser, then run `Browser Injector: New Snippet for Open Tab`. Pick the tab (skipped when only one is open) and pick CSS or JS. You get a new file with `@match` already filled in for that site. Start typing. If a file with that name already exists, it opens instead of being overwritten.
+
+You can also create the file by hand, or have an agent write it. Anything that lands in the folder is picked up right away.
+
+### Edit one
+
+Run `Browser Injector: Edit Snippet for Open Tab` to list every snippet whose `@match` covers that tab, disabled ones included, and open one. If none match, it goes straight to creating one. Or click a snippet in the view.
+
+CSS changes show up in matching tabs as you type, and saving keeps them. JS changes apply on the tab's next load. Reload the page or run `Browser Injector: Reload Matching Tabs`.
+
+### Target pages
+
+Put `@match` lines in the file's first comment block:
+
+```css
+/*
+ * @match github.com
+ * @exclude github.com/settings
+ */
+.Header { background: #111 !important; }
+```
+
+```js
+// @match https://*.atlassian.net/*
+// @run-at document-idle
+document.title = document.title.replace(' - Jira', '')
+```
+
+| You write | Runs on |
+| --- | --- |
+| `site.com` | `site.com` and its subdomains, http or https |
+| `site.com/admin` | Pages under `/admin` on `site.com` and its subdomains |
+| `https://site.com/*` | `site.com` and `www.site.com` over https |
+| `http*://localhost:*/*` | localhost on any port |
+| `*` | Every http and https page |
+
+`@exclude` beats `@match`. A snippet without `@match` never runs. JS snippets can set `@run-at` to `document-start`, `document-end` (default), or `document-idle`. Full rules are in the `Snippet format` section of `docs/architecture.md`.
+
+### Control the order
+
+Snippets apply in filename order, so prefix them with numbers: `10-base.css`, `20-github.css`. For CSS, a later file wins when specificity is equal. For JS, earlier files run first within the same `@run-at` timing.
+
+### Disable or remove one
+
+Add `@disabled` to the header to turn a snippet off and keep the file. Delete the file to remove it. In both cases its CSS leaves open tabs right away. JS that already ran stays in effect until the page reloads.
+
+### Keep them in git
+
+Set `browserInjector.snippetsDir` to a folder in a repo. Every window shares that folder, so your snippets get history and sync between machines.
+
+## Things to know
+
+- The DevTools port lets any local process read and control every VS Code window and browser tab. It's bound to localhost. Don't forward it
+- Snippets run with full page privileges, the same as typing into the DevTools console. Only add code you trust
+- CSS uses constructable adopted stylesheets and JavaScript is delivered directly through CDP, so strict page CSP policies do not block snippets
+- A brand-new tab's first page load gets snippets a beat late, so CSS can flash. Every load after that is on time
+- Top frame only. No iframes, Sass, or external libraries yet. See `Limits and non-goals` in `docs/architecture.md`

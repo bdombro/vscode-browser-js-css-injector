@@ -1,0 +1,28 @@
+/* Visual ownership for the themed, table-first snippet manager. */
+:root { color-scheme: light dark; }
+body { color: var(--vscode-foreground); background: var(--vscode-editor-background); font: 13px var(--vscode-font-family); margin: 0; padding: 20px; }
+button, input { color: var(--vscode-input-foreground); background: var(--vscode-input-background); border: 1px solid var(--vscode-input-border, transparent); padding: 6px 10px; }
+button { cursor: pointer; background: var(--vscode-button-background); color: var(--vscode-button-foreground); border: 0; }
+button:hover { background: var(--vscode-button-hoverBackground); }
+header, .row { display: flex; align-items: center; gap: 10px; }
+header { justify-content: space-between; }
+h1 { margin: 0 0 4px; font-size: 20px; }
+p { margin: 0; line-height: 1.5; }
+.test-box, .help, .table-wrap { border: 1px solid var(--vscode-panel-border); margin: 16px 0; }
+.test-box { padding: 12px; }
+.test-box input { flex: 1; }
+.test-box .row { margin-top: 6px; }
+.help { padding: 8px 12px; }
+.help-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; padding: 12px 0; }
+.help h3 { margin: 0 0 6px; }
+.table-wrap { overflow: auto; }
+table { border-collapse: collapse; width: 100%; }
+th, td { border-bottom: 1px solid var(--vscode-panel-border); padding: 8px 10px; text-align: left; vertical-align: top; }
+th { position: sticky; top: 0; background: var(--vscode-sideBar-background); }
+td:last-child { white-space: nowrap; }
+td button { margin: 0 3px 3px 0; padding: 4px 7px; }
+.exclude { display: block; color: var(--vscode-descriptionForeground); margin-top: 4px; }
+tr.matched { outline: 1px solid var(--vscode-focusBorder); background: color-mix(in srgb, var(--vscode-focusBorder) 12%, transparent); }
+tr.excluded { opacity: .65; text-decoration: line-through; }
+tr.syntax-error { background: color-mix(in srgb, var(--vscode-errorForeground) 15%, transparent); }
+code { font-family: var(--vscode-editor-font-family); }
