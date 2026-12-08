@@ -12,6 +12,8 @@ VS Code can already expose its Chromium over a DevTools port. Add `"remote-debug
 
 ## Install
 
+> NOTE: This app depends on enabling chrome dev tools in VSCode. It does it as part of install. Know that it allows other applications on your host to control your browser.
+
 It isn't on the Marketplace. Build the `.vsix` and install it with [just](https://github.com/casey/just):
 
 ```sh
