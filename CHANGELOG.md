@@ -5,6 +5,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-17
+
 ## [0.1.2] - 2026-12-17
 
 ## [0.1.1] - 2026-12-17
