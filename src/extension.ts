@@ -113,7 +113,8 @@ async function requestLeader(request: LeaderRequest): Promise<unknown> {
 
 async function requestTargets(): Promise<BrowserTarget[]> {
   if (leader.isLeader) return client?.targets ?? [];
-  return (await requestLeader({ action: "targets" })) as BrowserTarget[];
+  const result = await requestLeader({ action: "targets" });
+  return Array.isArray(result) ? (result as BrowserTarget[]) : [];
 }
 
 function sendBundle(bundle: SnippetBundle, persistent: boolean): void {

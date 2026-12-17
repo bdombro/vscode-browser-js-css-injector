@@ -1,0 +1,22 @@
+/* @match docs.google.com */
+
+/* @match https://docs.google.com/document/* */
+
+@media screen {
+  html:has(body.docs-gm) {
+    background: white;
+    color-scheme: light;
+    filter: invert(0.9) hue-rotate(180deg);
+  }
+
+  /* Docs gives the rename field pale text. Start dark so it ends up light. */
+  .docs-title-inline-rename
+    :is(.docs-title-input, .docs-title-input-label-inner) {
+    color: #202124 !important;
+  }
+
+  /* Counter the inversion on avatars, images, and video. */
+  body.docs-gm :is(img, video) {
+    filter: hue-rotate(180deg) invert(1);
+  }
+}

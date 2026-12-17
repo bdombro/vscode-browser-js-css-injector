@@ -1,8 +1,8 @@
-# Browser JS/CSS Injector
+# VSCode Browser JS/CSS Injector Extension
 
 Per-site CSS and JavaScript for VS Code's integrated browser, the way Stylus or User JS and CSS work in Chrome. Snippets are plain files you edit in VS Code, and saving applies them.
 
-Status: complete. `docs/architecture.md` defines the implementation contract.
+![preview](docs/preview.webp)
 
 ## Why this exists
 
@@ -51,22 +51,24 @@ Put `@match` lines in the file's first comment block:
  * @match github.com
  * @exclude github.com/settings
  */
-.Header { background: #111 !important; }
+.Header {
+  background: #111 !important;
+}
 ```
 
 ```js
 // @match https://*.atlassian.net/*
 // @run-at document-idle
-document.title = document.title.replace(' - Jira', '')
+document.title = document.title.replace(" - Jira", "");
 ```
 
-| You write | Runs on |
-| --- | --- |
-| `site.com` | `site.com` and its subdomains, http or https |
-| `site.com/admin` | Pages under `/admin` on `site.com` and its subdomains |
-| `https://site.com/*` | `site.com` and `www.site.com` over https |
-| `http*://localhost:*/*` | localhost on any port |
-| `*` | Every http and https page |
+| You write               | Runs on                                               |
+| ----------------------- | ----------------------------------------------------- |
+| `site.com`              | `site.com` and its subdomains, http or https          |
+| `site.com/admin`        | Pages under `/admin` on `site.com` and its subdomains |
+| `https://site.com/*`    | `site.com` and `www.site.com` over https              |
+| `http*://localhost:*/*` | localhost on any port                                 |
+| `*`                     | Every http and https page                             |
 
 `@exclude` beats `@match`. A snippet without `@match` never runs. JS snippets can set `@run-at` to `document-start`, `document-end` (default), or `document-idle`. Full rules are in the `Snippet format` section of `docs/architecture.md`.
 

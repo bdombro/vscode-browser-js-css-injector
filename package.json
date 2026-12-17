@@ -6,6 +6,10 @@
   "private": true,
   "publisher": "bdombro",
   "license": "ISC",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/bdombro/vscode-browser-js-css-injector.git"
+  },
   "engines": {
     "vscode": "^1.95.0"
   },

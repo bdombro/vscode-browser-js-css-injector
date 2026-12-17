@@ -1,6 +1,10 @@
 /** Focused tests for the shared snippet contracts. */
 import assert from "node:assert/strict";
+import { rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
+import { LeaderLock } from "../leader-lock";
 import { compareSnippetNames, compileBundle, matchesUrl, parseSnippet, snippetMatch } from "../snippet-core";
 import { validateSnippet } from "../snippet-validation";
 
@@ -76,4 +80,27 @@ test("syntax-invalid JavaScript is diagnosed and excluded from bundles", () => {
   assert.ok(broken.syntaxError);
   assert.equal(working.syntaxError, undefined);
   assert.deepEqual(compileBundle([working, broken], 1).snippets.map((item) => item.name), ["working.js"]);
+});
+
+test("leader lock serves async follower requests over half-open sockets", async () => {
+  const socketPath = join(tmpdir(), `vscode-browser-injector-test-${process.pid}-${Date.now()}.sock`);
+  const targets = [{ targetId: "t1", url: "https://linear.app/", title: "Linear" }];
+  const leader = new LeaderLock(socketPath, async (request) => {
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    if (request.action === "targets") return targets;
+    return null;
+  });
+  const follower = new LeaderLock(socketPath, async () => null);
+  try {
+    await leader.start();
+    assert.equal(leader.isLeader, true);
+    await follower.start();
+    assert.equal(follower.isLeader, false);
+    const response = await follower.request<typeof targets>({ action: "targets" });
+    assert.deepEqual(response, targets);
+  } finally {
+    follower.dispose();
+    leader.dispose();
+    await rm(socketPath, { force: true });
+  }
 });

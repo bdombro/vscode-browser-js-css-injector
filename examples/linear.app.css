@@ -1,0 +1,64 @@
+/* @match linear.app */
+
+/* ===== Colours ===== */
+:root {
+  --my-body:   lch(14% 1.5 272);
+  --my-black:  #000;
+  --my-line:   lch(24% 2 272);
+  --my-active: lch(26% 2 272);
+}
+
+/* ===== Left nav ===== */
+[data-sidebar-surface="true"] {
+  background: var(--my-black) !important;
+}
+
+/* ===== Issue page ===== */
+[data-restore-scroll-view="issue-view"] {
+  background: var(--my-body) !important;
+  column-gap: 0 !important;
+  grid-template-columns:
+    1fr
+    minmax(0px, 80ch)
+    1fr
+    minmax(0px, clamp(280px, 26.087cqw + 66.087px, 400px)) !important;
+
+  > div:first-of-type {
+    margin-right: 24px;
+  }
+
+  &:has(> div > [data-contextual-menu="true"]:empty) {
+    grid-template-columns: 1fr minmax(0px, 80ch) 1fr !important;
+  }
+}
+
+/* Right Properties panel: black, pinned to the far-right column */
+[data-restore-scroll-view="issue-view"] > div > [data-contextual-menu="true"] {
+  background: var(--my-black) !important;
+  grid-column: 4 !important;
+}
+
+[data-restore-scroll-view="issue-view"] > div > [data-contextual-menu="true"]:empty {
+  display: none !important;
+}
+
+/* ===== List pages (Projects, Issues, Views…) ===== */
+main,
+main header,
+main [data-list-container] {
+  background: var(--my-body) !important;
+}
+
+main header {
+  border-bottom: 1px solid var(--my-line) !important;
+}
+
+/* Selected tab, e.g. "All projects" */
+main header a[data-active] {
+  background: var(--my-active) !important;
+}
+
+/* Column-heading row */
+main [data-list-container] > div > div:has(+ [data-list-wrapper]) {
+  background: var(--my-black) !important;
+}
