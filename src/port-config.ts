@@ -39,8 +39,10 @@ export async function enableDebuggingPort(): Promise<void> {
   let source = "{}";
   try {
     source = Buffer.from(await vscode.workspace.fs.readFile(uri)).toString("utf8");
-  } catch {
-    // A first-run product may not have argv.json yet.
+  } catch (error) {
+    if (!(error instanceof vscode.FileSystemError) || error.code !== "FileNotFound") {
+      throw error;
+    }
   }
   const edits = modify(
     source,

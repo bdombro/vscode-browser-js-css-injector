@@ -1,5 +1,6 @@
 /** Activates the UI host components, elects a CDP owner, and registers public commands. */
 import * as vscode from "vscode";
+import { createSnippetFile } from "./create-snippet-file";
 import { CdpClient } from "./cdp-client";
 import { LeaderLock, type LeaderRequest } from "./leader-lock";
 import { leaderSocketPath } from "./leader-socket";
@@ -99,7 +100,7 @@ async function handleLeaderRequest(request: LeaderRequest): Promise<unknown> {
   if (!leader.isLeader) return { error: "Not leader" };
   if (request.action === "targets") return client?.targets ?? [];
   if (request.action === "reload") return client?.reloadMatching(request.name) ?? 0;
-  if (request.action === "bundle" && request.bundle) {
+  if (request.action === "bundle") {
     client?.setBundle(request.bundle, request.name !== "transient");
     return true;
   }
@@ -152,14 +153,12 @@ async function createForOpenTab(target?: BrowserTarget): Promise<void> {
   });
   if (!name) return;
   const uri = store.uriFor(name);
-  // Never overwrite: an existing file with this name is the snippet the user wants.
-  const exists = await vscode.workspace.fs.stat(uri).then(
-    () => true,
-    () => false,
+  const created = await createSnippetFile(
+    uri.fsPath,
+    Buffer.from(`/* @match ${host} */\n\n`),
   );
-  if (!exists) await vscode.workspace.fs.writeFile(uri, Buffer.from(`/* @match ${host} */\n\n`));
   await vscode.window.showTextDocument(uri);
-  if (exists) {
+  if (!created) {
     void vscode.window.showInformationMessage(`${name} already exists, so it was opened instead.`);
   } else if (name.toLowerCase().endsWith(".js")) {
     void vscode.window.showInformationMessage("JavaScript snippets apply on the next page load.");

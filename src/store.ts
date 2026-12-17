@@ -11,15 +11,20 @@ export class SnippetStore implements vscode.Disposable {
   private readonly parsed = new Map<string, Snippet>();
   private readonly disposables: vscode.Disposable[] = [];
   private version = 0;
+  /** Fires when saved snippet files change. */
   readonly onDidChange = this.emitter.event;
+  /** Fires when an open CSS snippet changes before it is saved. */
   readonly onDidTransientChange = this.transientEmitter.event;
 
+  /** @param directory Root folder containing snippet files. */
   constructor(readonly directory: vscode.Uri) {}
 
+  /** Current parsed snippets compiled into the bundle sent to browser tabs. */
   get bundle(): SnippetBundle {
     return compileBundle([...this.parsed.values()], this.version);
   }
 
+  /** Parsed snippets sorted by filename. */
   get snippets(): Snippet[] {
     return [...this.parsed.values()].sort(compareSnippetNames);
   }

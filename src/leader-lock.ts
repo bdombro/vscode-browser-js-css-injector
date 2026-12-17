@@ -2,19 +2,37 @@
 import type * as vscode from "vscode";
 import * as net from "node:net";
 import { unlink } from "node:fs/promises";
+import { lock } from "proper-lockfile";
 import type { SnippetBundle } from "./types";
 
-export interface LeaderRequest {
-  action: "targets" | "reload" | "bundle";
-  name?: string;
-  bundle?: SnippetBundle;
-}
+/** Request sent between extension hosts over the leader socket. */
+export type LeaderRequest =
+  | {
+      /** Requests the leader's list of attached browser tabs. */
+      action: "targets";
+    }
+  | {
+      /** Requests a reload of tabs matched by snippets. */
+      action: "reload";
+      /** Optional snippet filename for a targeted reload. */
+      name?: string;
+    }
+  | {
+      /** Sends a snippet update to the leader for application in the browser. */
+      action: "bundle";
+      /** Whether this bundle contains saved or transient CSS changes. */
+      name: "persistent" | "transient";
+      /** Bundle to apply in the leader window. */
+      bundle: SnippetBundle;
+    };
 
 export class LeaderLock implements vscode.Disposable {
   private readonly listeners = new Set<(isLeader: boolean) => void>();
   private server?: net.Server;
   private retry?: NodeJS.Timeout;
+  private releaseLock?: () => Promise<void>;
   private disposed = false;
+  /** Fires when this host acquires or loses leader ownership. */
   readonly onDidChange = (listener: (isLeader: boolean) => void): vscode.Disposable => {
     this.listeners.add(listener);
     return {
@@ -23,6 +41,7 @@ export class LeaderLock implements vscode.Disposable {
       },
     };
   };
+  /** Whether this host currently owns the CDP connection. */
   isLeader = false;
 
   constructor(
@@ -57,27 +76,51 @@ export class LeaderLock implements vscode.Disposable {
 
   private async tryClaim(): Promise<void> {
     if (this.disposed) return;
-    if (await this.socketIsLive()) {
+    let releaseLock: () => Promise<void>;
+    try {
+      releaseLock = await lock(this.socketPath, {
+        realpath: false,
+        stale: 10_000,
+        update: 5_000,
+        onCompromised: (error) => {
+          this.log(`Leader lock compromised at ${this.socketPath}: ${error.message}`);
+          this.server?.close();
+          this.server = undefined;
+          this.releaseLock = undefined;
+          this.setLeader(false);
+          this.scheduleRetry();
+        },
+      });
+    } catch (error) {
+      const code = error instanceof Error && "code" in error ? error.code : undefined;
+      if (code !== "ELOCKED") {
+        this.log(`Leader lock acquisition failed at ${this.socketPath}: ${error}`);
+      }
       this.scheduleRetry();
+      return;
+    }
+    if (this.disposed) {
+      await this.release(releaseLock);
       return;
     }
     try {
       await unlink(this.socketPath);
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
+      const code = error instanceof Error && "code" in error ? error.code : undefined;
+      if (code !== "ENOENT") {
+        this.log(`Stale leader socket cleanup failed at ${this.socketPath}: ${error}`);
+        await this.release(releaseLock);
         this.scheduleRetry();
         return;
       }
     }
     const server = net.createServer({ allowHalfOpen: true }, (connection) => this.serve(connection));
-    await new Promise<void>((resolve) => {
+    const listening = await new Promise<boolean>((resolve) => {
       const onError = (error: NodeJS.ErrnoException) => {
         if (error.code !== "EADDRINUSE") {
           this.log(`Leader socket listen failed at ${this.socketPath}: ${error.code ?? error.message}`);
         }
-        server.close();
-        this.scheduleRetry();
-        resolve();
+        resolve(false);
       };
       server.once("error", onError);
       server.listen(this.socketPath, () => {
@@ -85,11 +128,28 @@ export class LeaderLock implements vscode.Disposable {
         server.on("error", (error: NodeJS.ErrnoException) => {
           this.log(`Leader socket error at ${this.socketPath}: ${error.code ?? error.message}`);
         });
-        this.server = server;
-        this.setLeader(true);
-        resolve();
+        resolve(true);
       });
     });
+    if (!listening || this.disposed) {
+      if (server.listening) server.close();
+      if (listening) {
+        try {
+          await unlink(this.socketPath);
+        } catch (error) {
+          const code = error instanceof Error && "code" in error ? error.code : undefined;
+          if (code !== "ENOENT") {
+            this.log(`Leader socket cleanup failed at ${this.socketPath}: ${error}`);
+          }
+        }
+      }
+      await this.release(releaseLock);
+      if (!this.disposed) this.scheduleRetry();
+      return;
+    }
+    this.server = server;
+    this.releaseLock = releaseLock;
+    this.setLeader(true);
   }
 
   private serve(connection: net.Socket): void {
@@ -117,19 +177,12 @@ export class LeaderLock implements vscode.Disposable {
     });
   }
 
-  private socketIsLive(): Promise<boolean> {
-    return new Promise((resolve) => {
-      const socket = net.connect(this.socketPath);
-      socket.setTimeout(500, () => {
-        socket.destroy();
-        resolve(false);
-      });
-      socket.once("connect", () => {
-        socket.destroy();
-        resolve(true);
-      });
-      socket.once("error", () => resolve(false));
-    });
+  private async release(releaseLock: () => Promise<void>): Promise<void> {
+    try {
+      await releaseLock();
+    } catch (error) {
+      this.log(`Leader lock release failed at ${this.socketPath}: ${error}`);
+    }
   }
 
   private scheduleRetry(): void {
@@ -148,8 +201,28 @@ export class LeaderLock implements vscode.Disposable {
   dispose(): void {
     this.disposed = true;
     if (this.retry) clearTimeout(this.retry);
-    this.server?.close();
-    if (this.isLeader) void unlink(this.socketPath).catch(() => undefined);
+    const server = this.server;
+    const releaseLock = this.releaseLock;
+    this.server = undefined;
+    this.releaseLock = undefined;
+    if (server) {
+      server.close();
+      if (releaseLock) {
+        void (async () => {
+          try {
+            await unlink(this.socketPath);
+          } catch (error) {
+            const code = error instanceof Error && "code" in error ? error.code : undefined;
+            if (code !== "ENOENT") {
+              this.log(`Leader socket cleanup failed at ${this.socketPath}: ${error}`);
+            }
+          }
+          await this.release(releaseLock);
+        })();
+      }
+    } else if (releaseLock) {
+      void this.release(releaseLock);
+    }
     this.listeners.clear();
   }
 }

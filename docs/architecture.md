@@ -11,7 +11,7 @@ These rules decide every design question. A change that breaks one needs a reaso
 3. One injector per VS Code process. Every window runs its own extension host, but only one of them owns the CDP connection. Two owners would inject everything twice
 4. Never touch VS Code's own UI. Only browser tabs get attached. `vscode-file:`, `vscode-webview:`, and `devtools:` targets are always skipped
 5. Never pause a target. No `waitForDebuggerOnStart`. A mistake there freezes a workbench window. Losing document-start timing on a brand-new tab's first load is the accepted cost
-6. Zero heavy dependencies. Use Node's built-in `fetch` and `WebSocket` and raw CDP messages. No Puppeteer or Playwright. `jsonc-parser` is the only runtime dependency, for editing `argv.json` without losing its comments
+6. Keep runtime dependencies small. Use Node's built-in `fetch` and `WebSocket` and raw CDP messages. No Puppeteer or Playwright. `jsonc-parser` preserves `argv.json` comments, and `proper-lockfile` provides atomic leader election
 
 ## Components
 
@@ -21,7 +21,7 @@ These rules decide every design question. A change that breaks one needs a reaso
 | Bundle compiler | Turning the current snippet set into one serializable bundle with a version number | Deciding which tabs get it |
 | In-page bootstrap | Code that runs inside each page. It matches `location.href` against each snippet, reconciles CSP-safe adopted stylesheets, runs JS once per document at its `@run-at` time, and re-checks CSS on SPA navigation | Reading files or knowing about VS Code |
 | CDP client | Port discovery, the browser-level WebSocket, target discovery, attaching to tab targets, per-session script registration, and reconnect with backoff | Snippet parsing |
-| Leader lock | Electing the one extension host per process that runs the CDP client, and handing off when that window closes | Anything else |
+| Leader lock | Electing the one extension host per process that runs the CDP client, using a stale-recoverable filesystem lock, and handing off when that window closes | Anything else |
 | UI | Snippets tree view, status bar item, commands, and the debugging-port setup command | Injection logic |
 | Manage page | Webview that lists every snippet and turns each button into a file operation | Code editing or its own copy of snippet state |
 
@@ -66,7 +66,7 @@ Snippets apply in filename order, compared by Unicode code point (case-sensitive
 
 ### Startup
 
-The extension activates on startup (`onStartupFinished`) in every window. Each extension host tries to take the leader lock, a short Unix socket in the OS temp directory keyed to a hash of the extension's global storage path. The short profile-specific path stays below macOS's `sun_path` limit. The host that binds it becomes the leader. A host that finds the socket bound but unreachable treats it as stale, deletes it, and binds it. Followers retry every 5 seconds, so when the leader's window closes, another window takes over within a few seconds.
+The extension activates on startup (`onStartupFinished`) in every window. Each extension host competes for an atomic filesystem lock keyed to a short Unix socket path in the OS temp directory. The lock refreshes every 5 seconds and becomes stale after 10 seconds, allowing another window to take over after a crash. The lock owner removes any leftover socket, binds it, and serves follower requests. Followers retry every 5 seconds.
 
 The leader resolves the port. The `browserInjector.port` setting wins. Otherwise it reads `remote-debugging-port` from `~/.vscode-insiders/argv.json` or `~/.vscode/argv.json`, picked by `vscode.env.appName`. With no port, the status bar says so and links to the setup command.
 
@@ -128,18 +128,20 @@ Above the help panel, a "Test a URL" box takes a URL, or defaults to an open tab
 | `src/manage/` | Manage page webview script and styles, bundled separately |
 | `package.json` | Manifest: `extensionKind: ["ui"]`, `capabilities.agentsWindow.supported: true`, commands, settings, views. The Agents window only loads extensions on its product allowlist or that set the `agentsWindow` capability, so without it the commands and views don't appear there |
 | `docs/` | This doc and other cross-cutting docs |
-| `justfile` | Developer entrypoint. Each recipe is a thin wrapper around an npm script |
+| `justfile` | Developer entrypoint for dependency installation, building, testing, and packaging |
 
-The build uses esbuild to bundle the extension, the bootstrap, and the manage page into `dist/`. `vsce package` produces the `.vsix`.
+The build uses esbuild to emit the extension host and Node tests as ES modules in `dist/`. The injected bootstrap and manage webview remain standalone browser scripts. `vsce package` produces the `.vsix`.
 
-| Recipe | npm script | Does |
-| --- | --- | --- |
-| `just compile` | `compile` | Bundles into `dist/` |
-| `just install [insiders\|vscode]` | `install:insiders`, `install:vscode` | `npm install`, then packages and installs the `.vsix` with `--force`; defaults to Insiders |
-| `just package` | `package` | Compiles and writes `browser-js-css-injector.vsix` |
-| `just test` | `test` | Compiles and runs `node --test` |
-| `just typecheck` | `typecheck` | `tsc --noEmit` |
-| `just uninstall [insiders\|vscode]` | — | Uninstalls `bdombro.vscode-browser-js-css-injector`; defaults to Insiders |
+| Recipe | Does |
+| --- | --- |
+| `just compile` | Bundles into `dist/` |
+| `just deps` | Installs locked dependencies with `npm ci` |
+| `just install [insiders\|vscode]` | Runs `just deps` and `just package`, then installs the `.vsix` with `--force`; defaults to Insiders |
+| `just package` | Compiles and writes `browser-js-css-injector.vsix` |
+| `just release <major\|minor\|patch>` | Runs tests, bumps the version, moves `[Unreleased]` notes in [CHANGELOG.md](../CHANGELOG.md) under the dated version, and rebuilds. **Without prompting**, commits all changes, pushes the branch and version tag, and creates a GitHub Release with generated notes. The tag triggers Marketplace publishing. |
+| `just test` | Compiles and runs `node --test` |
+| `just typecheck` | Runs `tsc --noEmit` |
+| `just uninstall [insiders\|vscode]` | Uninstalls `btekcc.vscode-browser-js-css-injector`; defaults to Insiders |
 
 ## Settings
 

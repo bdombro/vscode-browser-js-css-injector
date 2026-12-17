@@ -1,17 +1,27 @@
 /** Runs the manage-page UI; all mutations are sent to the extension host by postMessage. */
 import type { BrowserTarget, Snippet, SnippetMatchSummary } from "../types";
 
+/** Snapshot sent by the host to render the manage view. */
 interface StateMessage {
+  /** Message tag used to distinguish snapshots from other window messages. */
   type: "state";
+  /** Snippets available to manage, including disabled and invalid files. */
   snippets: Snippet[];
+  /** Browser tabs currently attached for injection. */
   targets: BrowserTarget[];
+  /** Whether this window owns the browser connection. */
   leader: boolean;
+  /** Matching attached tab titles or URLs, keyed by snippet filename. */
   tabMatches: Record<string, string[]>;
+  /** Per-snippet results for the tested URL, or empty when no URL was tested. */
   test: SnippetMatchSummary[];
+  /** Local filesystem path of the snippets folder. */
   directory: string;
 }
 
+/** Subset of the VS Code webview bridge used by the manage view. */
 interface VsCodeApi {
+  /** Sends a request to the extension host without awaiting a response. */
   postMessage(message: unknown): void;
 }
 

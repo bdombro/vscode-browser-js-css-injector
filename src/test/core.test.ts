@@ -1,9 +1,11 @@
 /** Focused tests for the shared snippet contracts. */
 import assert from "node:assert/strict";
-import { rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { check } from "proper-lockfile";
+import { createSnippetFile } from "../create-snippet-file";
 import { LeaderLock } from "../leader-lock";
 import { compareSnippetNames, compileBundle, matchesUrl, parseSnippet, snippetMatch } from "../snippet-core";
 import { validateSnippet } from "../snippet-validation";
@@ -82,6 +84,18 @@ test("syntax-invalid JavaScript is diagnosed and excluded from bundles", () => {
   assert.deepEqual(compileBundle([working, broken], 1).snippets.map((item) => item.name), ["working.js"]);
 });
 
+test("snippet creation does not overwrite an existing file", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "browser-injector-create-"));
+  const path = join(directory, "example.css");
+  try {
+    assert.equal(await createSnippetFile(path, Buffer.from("original")), true);
+    assert.equal(await createSnippetFile(path, Buffer.from("replacement")), false);
+    assert.equal(await readFile(path, "utf8"), "original");
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
 test("leader lock serves async follower requests over half-open sockets", async () => {
   const socketPath = join(tmpdir(), `vscode-browser-injector-test-${process.pid}-${Date.now()}.sock`);
   const targets = [{ targetId: "t1", url: "https://linear.app/", title: "Linear" }];
@@ -102,5 +116,23 @@ test("leader lock serves async follower requests over half-open sockets", async 
     follower.dispose();
     leader.dispose();
     await rm(socketPath, { force: true });
+  }
+});
+
+test("concurrent leaders recover a stale socket exclusively", async () => {
+  const socketPath = join(tmpdir(), `vscode-browser-injector-race-${process.pid}-${Date.now()}.sock`);
+  await writeFile(socketPath, "stale socket");
+  const leaders = Array.from({ length: 4 }, () => new LeaderLock(socketPath, async () => null));
+  try {
+    await Promise.all(leaders.map((leader) => leader.start()));
+    assert.equal(leaders.filter((leader) => leader.isLeader).length, 1);
+  } finally {
+    leaders.forEach((leader) => leader.dispose());
+    for (let attempt = 0; attempt < 50 && await check(socketPath, { realpath: false }); attempt++) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    assert.equal(await check(socketPath, { realpath: false }), false);
+    await rm(socketPath, { force: true });
+    await rm(`${socketPath}.lock`, { recursive: true, force: true });
   }
 });

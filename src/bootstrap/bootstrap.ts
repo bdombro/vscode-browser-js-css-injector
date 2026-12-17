@@ -3,8 +3,11 @@ import { compileBundle, snippetMatch } from "../snippet-core";
 import type { BrowserInjectorApi, RunAt, Snippet, SnippetBundle } from "../types";
 
 declare global {
+  /** Browser Injector hooks available once the page bootstrap has run. */
   interface Window {
+    /** Page-local update API installed on the first bootstrap evaluation. */
     __browserInjector?: BrowserInjectorApi;
+    /** Entry point used by the host to apply a bundle; schedules scripts by default. */
     __browserInjectorBootstrap?: (
       bundle: SnippetBundle,
       runScripts?: boolean,
@@ -13,11 +16,17 @@ declare global {
   }
 }
 
+/** Per-document injection state shared by repeated bootstrap evaluations. */
 interface PageState {
+  /** Filenames of scripts already attempted in this document. */
   ran: Set<string>;
+  /** Most recently applied bundle, used for navigation and phase changes. */
   bundle: SnippetBundle;
+  /** Script filenames awaiting each execution phase. */
   pending: Map<RunAt, string[]>;
+  /** Injector-owned stylesheets keyed by snippet filename. */
   sheets: Map<string, CSSStyleSheet>;
+  /** Executable snippet functions supplied by the host, keyed by filename. */
   functions: Record<string, () => void>;
 }
 

@@ -8,21 +8,41 @@ Per-site CSS and JavaScript for VS Code's integrated browser, the way Stylus or 
 
 The integrated browser is good enough now that real work happens in it: Jira, docs, dashboards, whatever page the agent opened next to your code. It doesn't run Chrome extensions, though. The sticky banner, the cramped layout, and the one button you click forty times a day all stay broken, and every userscript fix you rely on in Chrome is gone.
 
-VS Code can already expose its Chromium over a DevTools port. Add `"remote-debugging-port"` to `argv.json` and every browser tab can be reached from localhost. This extension uses that port: it watches a folder of snippet files and pushes the ones matching each tab's URL into the page. CSS updates while you type. JS runs on the next page load.
+The extension watches a folder of snippet files and uses VS Code's DevTools connection to apply the ones matching each tab's URL. CSS updates while you type. JS runs on the next page load.
 
 ## Install
 
-> NOTE: This app depends on enabling chrome dev tools in VSCode. It does it as part of install. Know that it allows other applications on your host to control your browser.
+### Enable the debugging port (opt-in)
 
-It isn't on the Marketplace. Build the `.vsix` and install it with [just](https://github.com/casey/just):
+Installing the extension does not enable debugging. The extension needs the DevTools port to reach browser tabs. Warning: Enabling it also lets other local processes inspect and control VS Code windows and browser tabs, so keep the port local and don't forward it.
+
+1. Run **Browser Injector: Enable Debugging Port** from the Command Palette. It adds `"remote-debugging-port": "9333"` to `argv.json` and preserves comments.
+2. Quit VS Code completely and reopen it. Reloading a window doesn't re-read `argv.json`. The extension's status bar item shows its connection and tab count.
+
+To turn debugging off, remove `remote-debugging-port` from `argv.json` and quit and reopen VS Code again.
+
+### Via Marketplace
+
+Requires VS Code Desktop **1.109.0 or later**.
+
+To install from the Marketplace, search for `@id:btekcc.vscode-browser-js-css-injector` in the Extensions view and select **Install**, or run:
+
+```sh
+code --install-extension btekcc.vscode-browser-js-css-injector
+```
+
+If the Marketplace listing isn't available yet, build and install from a clone with [just](https://github.com/casey/just). We use Node.js 26 to run the TypeScript build script directly.
+
+### Local Install
+
+This app uses [just](https://github.com/casey/just) to automate building and installing the extension.
 
 ```sh
 just install   # Insiders; or: just install vscode
 ```
 
-That runs `npm install`, packages `browser-js-css-injector.vsix`, and installs it with `--force`, so rerun it to upgrade. `just` with no arguments lists the other tasks.
+That runs `npm ci`, packages `browser-js-css-injector.vsix`, and installs it with `--force`, so rerun it to upgrade. `just` with no arguments lists the other tasks.
 
-Then open the DevTools port. Run `Browser Injector: Enable Debugging Port` from the Command Palette. It adds `"remote-debugging-port": "9333"` to your `argv.json` and keeps the file's comments. Quit VS Code completely and reopen it, because a window reload doesn't re-read `argv.json`. The status bar item shows the connection and how many tabs it's injecting into.
 
 ## Managing snippets
 
@@ -86,7 +106,6 @@ Set `browserInjector.snippetsDir` to a folder in a repo. Every window shares tha
 
 ## Things to know
 
-- The DevTools port lets any local process read and control every VS Code window and browser tab. It's bound to localhost. Don't forward it
 - Snippets run with full page privileges, the same as typing into the DevTools console. Only add code you trust
 - CSS uses constructable adopted stylesheets and JavaScript is delivered directly through CDP, so strict page CSP policies do not block snippets
 - A brand-new tab's first page load gets snippets a beat late, so CSS can flash. Every load after that is on time

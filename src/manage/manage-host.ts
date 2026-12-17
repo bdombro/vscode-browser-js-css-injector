@@ -1,17 +1,24 @@
 /** Hosts the manage webview and translates postMessage actions into workspace file operations. */
 import * as vscode from "vscode";
 import { join } from "node:path";
+import { createSnippetFile } from "../create-snippet-file";
 import { snippetMatch, summarizeMatches } from "../snippet-core";
 import type { LeaderRequest } from "../leader-lock";
 import type { BrowserTarget, Snippet } from "../types";
 import type { SnippetStore } from "../store";
 import template from "./template.html";
 
+/** Request from the manage webview to the extension host. */
 interface ManageMessage {
+  /** Action requested by a control in the webview. */
   type: string;
+  /** Snippet filename for existing snippets, or the requested name for creation. */
   name?: string;
+  /** URL to test or initial match pattern when creating a snippet. */
   value?: string;
+  /** Destination filename for rename and duplicate requests. */
   newName?: string;
+  /** File kind for creation; defaults to CSS. */
   extension?: "css" | "js";
 }
 
@@ -86,7 +93,14 @@ export class ManagePage implements vscode.Disposable {
           message.name?.trim().replace(/[^\w.-]+/g, "-").replace(/\.+$/g, "") || `new-${Date.now()}`;
         const name = base.endsWith(`.${extension}`) ? base : `${base}.${extension}`;
         const uri = this.store.uriFor(name);
-        await vscode.workspace.fs.writeFile(uri, Buffer.from(`/* @match ${message.value || "site.com"} */\n\n`));
+        const created = await createSnippetFile(
+          uri.fsPath,
+          Buffer.from(`/* @match ${message.value || "site.com"} */\n\n`),
+        );
+        if (!created) {
+          await vscode.window.showWarningMessage(`${name} already exists. Choose a different name.`);
+          return;
+        }
         await vscode.window.showTextDocument(uri);
         return;
       }
@@ -115,7 +129,10 @@ export class ManagePage implements vscode.Disposable {
       case "duplicate": {
         if (!message.name || !message.newName) return;
         const source = await vscode.workspace.fs.readFile(this.store.uriFor(message.name));
-        await vscode.workspace.fs.writeFile(this.store.uriFor(message.newName), source);
+        const created = await createSnippetFile(this.store.uriFor(message.newName).fsPath, source);
+        if (!created) {
+          await vscode.window.showWarningMessage(`${message.newName} already exists. Choose a different name.`);
+        }
         return;
       }
       case "delete":

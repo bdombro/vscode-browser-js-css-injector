@@ -3,28 +3,41 @@ import * as vscode from "vscode";
 import { readFileSync } from "node:fs";
 import { snippetMatch } from "./snippet-core";
 import { validateSnippet } from "./snippet-validation";
-import type { Snippet } from "./types";
-import type { BrowserTarget, SnippetBundle } from "./types";
+import type { BrowserTarget, Snippet, SnippetBundle } from "./types";
 
+/** Settlement callbacks for a command awaiting a CDP reply. */
 interface Pending {
+  /** Delivers the command result from the matching reply. */
   resolve: (value: unknown) => void;
+  /** Fails the command on a protocol error or disconnect. */
   reject: (reason: Error) => void;
 }
 
+/** Subset of CDP TargetInfo used for attachment and tab discovery. */
 interface TargetInfo {
+  /** Browser-scoped target identifier, distinct from an attached session ID. */
   targetId: string;
+  /** CDP target kind; only page targets are eligible for injection. */
   type: string;
+  /** Current target URL used to decide whether to attach. */
   url: string;
+  /** Browser-reported title shown in the manage view. */
   title: string;
 }
 
+/** Injection state for a CDP session attached to a browser target. */
 interface AttachedSession {
+  /** Latest target metadata received from CDP. */
   target: TargetInfo;
+  /** CDP registration to remove before reinstalling, if one has been added. */
   scriptId?: string;
 }
 
+/** Connection and attachment state reported by the client status event. */
 export interface CdpStatus {
+  /** Whether the browser-level CDP connection is open. */
   connected: boolean;
+  /** Browser tabs currently attached for injection. */
   targets: BrowserTarget[];
 }
 
@@ -42,6 +55,7 @@ export class CdpClient implements vscode.Disposable {
   private reconnectDelay = 1_000;
   private stopped = false;
   private bundle: SnippetBundle = { version: 0, snippets: [] };
+  /** Fires when CDP connectivity or the attached tab list changes. */
   readonly onDidChangeStatus = this.statusEmitter.event;
 
   constructor(
@@ -51,10 +65,12 @@ export class CdpClient implements vscode.Disposable {
     this.bootstrap = readFileSync(vscode.Uri.joinPath(bootstrapDirectory, "bootstrap.js").fsPath, "utf8");
   }
 
+  /** Connect to CDP and begin discovering browser targets. */
   start(): void {
     void this.connect();
   }
 
+  /** Replace the active snippets and optionally register them for future page loads. */
   setBundle(bundle: SnippetBundle, register = true): void {
     this.bundle = {
       ...bundle,
@@ -66,6 +82,7 @@ export class CdpClient implements vscode.Disposable {
     }
   }
 
+  /** Browser tabs currently attached for injection. */
   get targets(): BrowserTarget[] {
     return [...this.sessions.values()].map(({ target }) => ({
       targetId: target.targetId,
@@ -74,6 +91,7 @@ export class CdpClient implements vscode.Disposable {
     }));
   }
 
+  /** Reload attached tabs matched by a snippet, or by any snippet when omitted. */
   async reloadMatching(name?: string): Promise<number> {
     let count = 0;
     const snippet = name ? this.bundle.snippets.find((item) => item.name === name) : undefined;
@@ -197,9 +215,10 @@ export class CdpClient implements vscode.Disposable {
     const previous = this.installQueue.get(sessionId) ?? Promise.resolve();
     const queued = previous.catch(() => undefined).then(() => this.installNow(sessionId));
     this.installQueue.set(sessionId, queued);
-    void queued.finally(() => {
+    const cleanup = () => {
       if (this.installQueue.get(sessionId) === queued) this.installQueue.delete(sessionId);
-    });
+    };
+    void queued.then(cleanup, cleanup);
     return queued;
   }
 

@@ -2,6 +2,7 @@
 export type SnippetType = "css" | "js";
 export type RunAt = "document-start" | "document-end" | "document-idle";
 
+/** Parsed snippet file and its eligibility for page injection. */
 export interface Snippet {
   /** File basename and stable in-page style identity. */
   name: string;
@@ -21,6 +22,7 @@ export interface Snippet {
   syntaxError?: string;
 }
 
+/** Versioned snapshot of snippets applied together in the browser. */
 export interface SnippetBundle {
   /** Monotonic value used for diagnostics and page updates. */
   version: number;
@@ -28,19 +30,30 @@ export interface SnippetBundle {
   snippets: Snippet[];
 }
 
+/** Attached browser tab as exposed to extension commands and views. */
 export interface BrowserTarget {
+  /** CDP identifier for this browser tab. */
   targetId: string;
+  /** Current page URL. */
   url: string;
+  /** Page title reported by Chromium. */
   title: string;
 }
 
+/** Result of testing one snippet against a URL in the manage view. */
 export interface SnippetMatchSummary {
+  /** Snippet filename. */
   name: string;
+  /** Input URL when the snippet matches; empty otherwise. */
   matches: string[];
+  /** Whether an exclusion pattern rejected the URL. */
   excluded: boolean;
 }
 
+/** Page-local API used by the host to update injected snippets. */
 export interface BrowserInjectorApi {
+  /** Apply a bundle and optionally run matching JavaScript snippets. */
   update: (bundle: SnippetBundle, runScripts?: boolean, functions?: Record<string, () => void>) => void;
+  /** Version of the bundle currently applied to this page. */
   version: number;
 }

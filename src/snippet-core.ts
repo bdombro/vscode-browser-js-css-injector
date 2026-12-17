@@ -99,7 +99,12 @@ export function matchesUrl(pattern: string, input: string): boolean {
 }
 
 /** Return whether a snippet runs, distinguishing exclusions for UI reporting. */
-export function snippetMatch(snippet: Snippet, url: string): { matches: boolean; excluded: boolean } {
+export function snippetMatch(snippet: Snippet, url: string): {
+  /** Whether the snippet is enabled and eligible to run on the URL. */
+  matches: boolean;
+  /** Whether an exclusion pattern vetoed an otherwise matching URL. */
+  excluded: boolean;
+} {
   if (snippet.disabled || snippet.matches.length === 0) return { matches: false, excluded: false };
   const included = snippet.matches.some((pattern) => matchesUrl(pattern, url));
   const excluded = included && snippet.excludes.some((pattern) => matchesUrl(pattern, url));
