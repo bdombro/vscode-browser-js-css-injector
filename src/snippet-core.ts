@@ -99,7 +99,7 @@ export function matchesUrl(pattern: string, input: string): boolean {
 }
 
 /** Return whether a snippet runs, distinguishing exclusions for UI reporting. */
-export function snippetMatch(snippet: Snippet, url: string): {
+export function snippetMatch(snippet: Pick<Snippet, "disabled" | "matches" | "excludes">, url: string): {
   /** Whether the snippet is enabled and eligible to run on the URL. */
   matches: boolean;
   /** Whether an exclusion pattern vetoed an otherwise matching URL. */

@@ -104,9 +104,15 @@ Add `@disabled` to the header to turn a snippet off and keep the file. Delete th
 
 Set `browserInjector.snippetsDir` to a folder in a repo. Every window shares that folder, so your snippets get history and sync between machines.
 
+## Add-ons
+
+[Browser Dark Mode](https://github.com/bdombro/vscode-browser-dark-mode) is a separate VS Code extension that uses this injector to run Dark Reader. Install add-ons in VS Code, not in the snippets folder. Each add-on provides its own commands and can keep settings under `~/.config/vscode-browser-injector/extensions/`. A **user** override of `browserInjector.snippetsDir` moves that root too.
+
+Unlike ordinary JS snippets, add-ons can undo their changes in open tabs. See [Writing an add-on](docs/architecture.md#writing-an-add-on) for the extension API.
+
 ## Things to know
 
 - Snippets run with full page privileges, the same as typing into the DevTools console. Only add code you trust
 - CSS uses constructable adopted stylesheets and JavaScript is delivered directly through CDP, so strict page CSP policies do not block snippets
 - A brand-new tab's first page load gets snippets a beat late, so CSS can flash. Every load after that is on time
-- Top frame only. No iframes, Sass, or external libraries yet. See `Limits and non-goals` in `docs/architecture.md`
+- Top frame only. No iframes, Sass, or external modules in snippets. Add-ons can bundle their own libraries. See [Limits and non-goals](docs/architecture.md#limits-and-non-goals)

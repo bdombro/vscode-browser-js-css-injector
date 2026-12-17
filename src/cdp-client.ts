@@ -31,6 +31,8 @@ interface AttachedSession {
   target: TargetInfo;
   /** CDP registration to remove before reinstalling, if one has been added. */
   scriptId?: string;
+  /** Independent registrations so a snippet save never re-sends add-on bundles. */
+  contentScripts: Map<string, { identifier: string; code: string }>;
 }
 
 /** Connection and attachment state reported by the client status event. */
@@ -50,6 +52,7 @@ export class CdpClient implements vscode.Disposable {
   private readonly installQueue = new Map<string, Promise<void>>();
   private readonly port: number;
   private readonly bootstrap: string;
+  private readonly contentScripts: ReadonlyMap<string, string>;
   private socket?: WebSocket;
   private nextId = 1;
   private reconnectTimer?: NodeJS.Timeout;
@@ -59,8 +62,9 @@ export class CdpClient implements vscode.Disposable {
   /** Fires when CDP connectivity or the attached tab list changes. */
   readonly onDidChangeStatus = this.statusEmitter.event;
 
-  constructor(port: number, bootstrapDirectory: vscode.Uri) {
+  constructor(port: number, bootstrapDirectory: vscode.Uri, contentScripts: ReadonlyMap<string, string> = new Map()) {
     this.port = port;
+    this.contentScripts = contentScripts;
     this.bootstrap = readFileSync(vscode.Uri.joinPath(bootstrapDirectory, "bootstrap.js").fsPath, "utf8");
   }
 
@@ -76,8 +80,14 @@ export class CdpClient implements vscode.Disposable {
       snippets: bundle.snippets.map(validateSnippet).filter((snippet) => !snippet.syntaxError) as Snippet[],
     };
     for (const [sessionId] of this.sessions) {
-      if (register) void this.install(sessionId);
+      if (register) void this.enqueue(sessionId, () => this.installNow(sessionId));
       else void this.evaluateUpdate(sessionId);
+    }
+  }
+
+  refreshContentScripts(): void {
+    for (const sessionId of this.sessions.keys()) {
+      void this.enqueue(sessionId, () => this.syncContentScripts(sessionId));
     }
   }
 
@@ -193,8 +203,12 @@ export class CdpClient implements vscode.Disposable {
         targetId: target.targetId,
         flatten: true,
       })) as { sessionId: string };
-      this.sessions.set(result.sessionId, { target });
-      await this.install(result.sessionId);
+      const { sessionId } = result;
+      this.sessions.set(sessionId, { target, contentScripts: new Map() });
+      await this.enqueue(sessionId, async () => {
+        await this.installNow(sessionId);
+        await this.syncContentScripts(sessionId);
+      });
       this.emitStatus();
     } catch {
       // The target may have navigated or closed while it was attaching.
@@ -210,15 +224,40 @@ export class CdpClient implements vscode.Disposable {
     );
   }
 
-  private install(sessionId: string): Promise<void> {
+  private enqueue(sessionId: string, task: () => Promise<void>): Promise<void> {
     const previous = this.installQueue.get(sessionId) ?? Promise.resolve();
-    const queued = previous.catch(() => undefined).then(() => this.installNow(sessionId));
+    const queued = previous.then(task).catch((error) => {
+      if (!this.stopped && this.sessions.has(sessionId)) {
+        console.error("[Browser Injector] Script registration failed", error);
+      }
+    });
     this.installQueue.set(sessionId, queued);
     const cleanup = () => {
       if (this.installQueue.get(sessionId) === queued) this.installQueue.delete(sessionId);
     };
     void queued.then(cleanup, cleanup);
     return queued;
+  }
+
+  private async syncContentScripts(sessionId: string): Promise<void> {
+    const session = this.sessions.get(sessionId);
+    if (!session) return;
+    const desired = new Map(this.contentScripts);
+    for (const [id, installed] of session.contentScripts) {
+      if (desired.get(id) === installed.code) continue;
+      await this.send("Page.removeScriptToEvaluateOnNewDocument", { identifier: installed.identifier }, sessionId);
+      session.contentScripts.delete(id);
+    }
+    // A previous leader may have left live effects even when this session is new.
+    await this.evaluate(sessionId, `window.__browserInjector?.scripts?.retain(${JSON.stringify([...desired.keys()])})`);
+    for (const [id, code] of desired) {
+      if (session.contentScripts.has(id)) continue;
+      // Replacing the snippet registration can put it after this script on the next load.
+      const source = `if (window === window.top && /^https?:$/.test(location.protocol)) {\n${this.bootstrap}\n${code}\n}`;
+      const identifier = await this.addScript(sessionId, source);
+      session.contentScripts.set(id, { identifier, code });
+      await this.evaluate(sessionId, source);
+    }
   }
 
   private async installNow(sessionId: string): Promise<void> {
@@ -233,13 +272,22 @@ export class CdpClient implements vscode.Disposable {
       ).catch(() => undefined);
     }
     const source = this.injectionSource(true);
-    const added = (await this.send(
-      "Page.addScriptToEvaluateOnNewDocument",
-      { source },
-      sessionId,
-    )) as { identifier: string };
-    session.scriptId = added.identifier;
-    await this.send("Runtime.evaluate", { expression: source }, sessionId);
+    session.scriptId = await this.addScript(sessionId, source);
+    await this.evaluate(sessionId, source);
+  }
+
+  private async addScript(sessionId: string, source: string): Promise<string> {
+    const result = await this.send("Page.addScriptToEvaluateOnNewDocument", { source }, sessionId) as {
+      identifier: string;
+    };
+    return result.identifier;
+  }
+
+  private async evaluate(sessionId: string, expression: string): Promise<void> {
+    const { exceptionDetails } = await this.send("Runtime.evaluate", { expression }, sessionId) as {
+      exceptionDetails?: { text: string; exception?: { description?: string } };
+    };
+    if (exceptionDetails) throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text);
   }
 
   private async evaluateUpdate(sessionId: string): Promise<void> {
@@ -284,6 +332,7 @@ export class CdpClient implements vscode.Disposable {
 
   dispose(): void {
     this.stopped = true;
+    this.sessions.clear();
     if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
     this.socket?.close();
     this.statusEmitter.dispose();

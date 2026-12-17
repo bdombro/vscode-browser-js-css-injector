@@ -2,10 +2,11 @@
 import * as vscode from "vscode";
 import { createSnippetFile } from "./create-snippet-file";
 import { CdpClient } from "./cdp-client";
+import { checkId, ContentScripts, type BrowserInjector } from "./content-scripts";
 import { LeaderLock, type LeaderRequest } from "./leader-lock";
 import { leaderSocketPath } from "./leader-socket";
 import { ManagePage } from "./manage/manage-host";
-import { configuredPort, enableDebuggingPort, snippetsDirectory } from "./port-config";
+import { configuredPort, enableDebuggingPort, snippetsDirectory, userSnippetsDirectory } from "./port-config";
 import { snippetMatch } from "./snippet-core";
 import { SnippetStore } from "./store";
 import { SnippetTreeProvider } from "./tree";
@@ -15,8 +16,9 @@ let client: CdpClient | undefined;
 let leader: LeaderLock;
 let store: SnippetStore;
 let statusItem: vscode.StatusBarItem;
+const scripts = new ContentScripts(() => client?.refreshContentScripts());
 
-export async function activate(context: vscode.ExtensionContext): Promise<void> {
+export async function activate(context: vscode.ExtensionContext): Promise<BrowserInjector> {
   await vscode.workspace.fs.createDirectory(context.globalStorageUri);
   const output = vscode.window.createOutputChannel("Browser Injector");
   store = new SnippetStore(snippetsDirectory());
@@ -74,6 +76,14 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     }),
   );
   if (leader.isLeader) await startClient(context);
+  const configRoot = userSnippetsDirectory();
+  return {
+    getConfigDirectory(id) {
+      checkId(id);
+      return vscode.Uri.joinPath(configRoot, "extensions", id);
+    },
+    registerContentScript: (script) => scripts.register(script),
+  };
 }
 
 async function startClient(context: vscode.ExtensionContext): Promise<void> {
@@ -83,7 +93,7 @@ async function startClient(context: vscode.ExtensionContext): Promise<void> {
     updateStatus();
     return;
   }
-  client = new CdpClient(port, vscode.Uri.joinPath(vscode.Uri.file(context.extensionPath), "dist"));
+  client = new CdpClient(port, vscode.Uri.joinPath(context.extensionUri, "dist"), scripts.current);
   client.start();
   client.setBundle(store.bundle);
   client.onDidChangeStatus(() => updateStatus());

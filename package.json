@@ -1,8 +1,9 @@
 {
   "name": "vscode-browser-js-css-injector",
   "displayName": "Browser JS/CSS Injector",
+  "icon": "media/icon.png",
   "description": "Inject per-site CSS and JavaScript into VS Code integrated-browser tabs.",
-  "version": "0.1.3",
+  "version": "0.2.0",
   "publisher": "btekcc",
   "private": false,
   "license": "ISC",

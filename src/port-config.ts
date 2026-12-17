@@ -5,9 +5,16 @@ import { dirname, join } from "node:path";
 import { modify, applyEdits, parse } from "jsonc-parser/lib/esm/main.js";
 
 export function snippetsDirectory(): vscode.Uri {
-  const configured =
-    vscode.workspace.getConfiguration("browserInjector").get<string>("snippetsDir") ||
-    "~/.config/vscode-browser-injector";
+  return resolveDirectory(vscode.workspace.getConfiguration("browserInjector").get<string>("snippetsDir"));
+}
+
+/** Workspace overrides must not select different add-on settings after a leader handoff. */
+export function userSnippetsDirectory(): vscode.Uri {
+  return resolveDirectory(vscode.workspace.getConfiguration("browserInjector").inspect<string>("snippetsDir")?.globalValue);
+}
+
+function resolveDirectory(value?: string): vscode.Uri {
+  const configured = value || "~/.config/vscode-browser-injector";
   const expanded = configured.startsWith("~/") ? join(homedir(), configured.slice(2)) : configured;
   return vscode.Uri.file(expanded.startsWith("/") ? expanded : join(process.cwd(), expanded));
 }

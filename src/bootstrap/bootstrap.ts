@@ -1,6 +1,7 @@
 /** Owns in-page matching, live CSS reconciliation, JS run guards, and SPA updates. */
 import { compileBundle, snippetMatch } from "../snippet-core";
 import type { BrowserInjectorApi, RunAt, Snippet, SnippetBundle } from "../types";
+import { PageScripts } from "./content-scripts";
 
 declare global {
   /** Browser Injector hooks available once the page bootstrap has run. */
@@ -118,6 +119,7 @@ function update(
 }
 
 if (!window.__browserInjector) {
+  const scripts = new PageScripts();
   document.addEventListener(
     "DOMContentLoaded",
     () => {
@@ -127,8 +129,12 @@ if (!window.__browserInjector) {
     { once: true },
   );
   window.addEventListener("load", () => runAtPhase("document-idle"), { once: true });
-  const resync = () => queueMicrotask(() => applyCss(state.bundle));
+  const resync = () => queueMicrotask(() => {
+    applyCss(state.bundle);
+    scripts.sync();
+  });
   window.addEventListener("popstate", resync);
+  window.addEventListener("hashchange", resync);
   for (const method of ["pushState", "replaceState"] as const) {
     const original = history[method];
     history[method] = function (this: History, ...args: Parameters<History[typeof method]>) {
@@ -138,6 +144,7 @@ if (!window.__browserInjector) {
     } as History[typeof method];
   }
   window.__browserInjector = {
+    scripts,
     update,
     get version() {
       return state.bundle.version;

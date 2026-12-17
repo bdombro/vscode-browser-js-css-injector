@@ -52,6 +52,8 @@ export interface SnippetMatchSummary {
 
 /** Page-local API used by the host to update injected snippets. */
 export interface BrowserInjectorApi {
+  /** Live add-ons are managed separately from run-once snippets. */
+  scripts: import("./bootstrap/content-scripts").PageScripts;
   /** Apply a bundle and optionally run matching JavaScript snippets. */
   update: (bundle: SnippetBundle, runScripts?: boolean, functions?: Record<string, () => void>) => void;
   /** Version of the bundle currently applied to this page. */

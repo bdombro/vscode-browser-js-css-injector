@@ -92,6 +92,40 @@ While a `.css` snippet is open, unsaved edits stream to open tabs, debounced to 
 
 The bootstrap records which JS snippets ran in the current document in `window.__browserInjector`. Re-attaching after a reconnect, a leader handoff, or an extension update reuses that record, so JS never runs twice in one document. Edited JS runs on the next load. `Browser Injector: Reload Matching Tabs` reloads every attached tab the snippet matches.
 
+## Writing an add-on
+
+An add-on is a VS Code extension, not a Chrome extension. Declare `"extensionDependencies": ["btekcc.vscode-browser-js-css-injector"]`, `"extensionKind": ["ui"]` and `"activationEvents": ["onStartupFinished"]`. Set `capabilities.agentsWindow.supported` to `true` for the Agents window. Activate in **every window** so a new leader has the same registrations without forwarding code over the leader socket.
+
+```js
+const injector = await vscode.extensions.getExtension("btekcc.vscode-browser-js-css-injector").activate();
+const directory = injector.getConfigDirectory(context.extension.id);
+await vscode.workspace.fs.createDirectory(directory);
+const script = injector.registerContentScript({
+  id: context.extension.id,
+  matches: ["example.org"],
+  excludes: ["example.org/settings"],
+  config: { color: "teal" },
+  source: `
+    const sheet = new CSSStyleSheet();
+    return {
+      enable({color}) {
+        sheet.replaceSync("a { color: " + color + "; }");
+        document.adoptedStyleSheets.push(sheet);
+      },
+      disable() {
+        document.adoptedStyleSheets = document.adoptedStyleSheets.filter(item => item !== sheet);
+      }
+    };`,
+});
+context.subscriptions.push(script);
+```
+
+- `getConfigDirectory(id)` returns a local URI under `<user snippetsDir>/extensions/<id>`. Use a single directory name such as `publisher.extension`. Workspace overrides don't select add-on settings. The add-on owns the files, defaults, validation and watching.
+- `source` is a synchronous function body, evaluated lazily on the first URL match in an HTTP(S) top frame. It must return `enable(config)` and `disable()` methods. On new documents the DOM may not exist yet. Code, URL patterns and JSON configuration are visible to the page; never include secrets.
+- `script.update({ matches, excludes, config })` replaces the options. Changed registrations disable the previous instance before enabling a new one. `script.dispose()` disables and unregisters it. On SPA navigation the same instance can be disabled and enabled again, so release observers, listeners and styles in `disable()`.
+
+The leader registers each bundle separately with CDP. Snippet saves don't resend add-ons. On reattachment the page keeps unchanged registrations and drops stale ones. See the [host contract](../src/content-scripts.ts) and [Browser Dark Mode](https://github.com/bdombro/vscode-browser-dark-mode) for a bundled example.
+
 ## Manage page
 
 `Browser Injector: Manage Snippets` opens a webview panel with one row per snippet: name, type, `@match` and `@exclude` patterns, enabled state, and which attached tabs match it now. Tab matches come from the leader. In a follower window that column shows a "managed by another window" note instead of guessing.
