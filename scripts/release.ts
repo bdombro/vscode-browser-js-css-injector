@@ -17,14 +17,12 @@ const changelog = readFileSync("CHANGELOG.md", "utf8");
 const unreleased = /^## \[Unreleased\]$/m;
 if (!unreleased.test(changelog)) throw new Error("CHANGELOG.md is missing ## [Unreleased]");
 
-run("just", "test");
 run("npm", "version", bump, "--no-git-tag-version");
 const { version } = JSON.parse(readFileSync("package.json", "utf8"));
 const tag = `v${version}`;
 const date = new Date().toISOString().slice(0, 10);
 writeFileSync("CHANGELOG.md", changelog.replace(unreleased, `## [Unreleased]\n\n## [${version}] - ${date}`));
 
-run("just", "compile");
 run("git", "add", "-A");
 run("git", "commit", "-m", `chore: release ${tag}`);
 run("git", "tag", tag);

@@ -1,4 +1,4 @@
-/** Builds the extension host, injected bootstrap, manage webview, and Node tests. */
+/** Builds the extension host, injected bootstrap, and manage webview. */
 import { build, type BuildOptions } from "esbuild";
 import { rm } from "node:fs/promises";
 
@@ -27,7 +27,6 @@ await rm("dist", { recursive: true, force: true });
 await buildBootstrap();
 await buildManageWebview();
 await buildExtensionHost();
-await buildNodeTests();
 
 /** Builds the standalone script injected into browser pages. */
 async function buildBootstrap(): Promise<void> {
@@ -61,14 +60,5 @@ async function buildExtensionHost(): Promise<void> {
     outfile: "dist/extension.js",
     external: ["vscode"], // Provided by the VS Code extension host.
     loader: { ".html": "text" },
-  });
-}
-
-/** Bundles the Node test entry point for the built-in test runner. */
-async function buildNodeTests(): Promise<void> {
-  await build({
-    ...nodeModuleOptions,
-    entryPoints: ["src/test/core.test.ts"],
-    outfile: "dist/test/core.test.js",
   });
 }

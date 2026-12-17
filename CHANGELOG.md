@@ -5,6 +5,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-17
+
 ## [0.1.1] - 2026-12-17
 
 - Apply site-specific CSS and JavaScript to VS Code's integrated browser tabs.

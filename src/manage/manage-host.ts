@@ -23,16 +23,26 @@ interface ManageMessage {
 }
 
 export class ManagePage implements vscode.Disposable {
+  private readonly context: vscode.ExtensionContext;
+  private readonly store: SnippetStore;
+  private readonly isLeader: () => boolean;
+  private readonly targets: () => Promise<BrowserTarget[]>;
+  private readonly leaderRequest: (request: LeaderRequest) => Promise<unknown>;
   private panel?: vscode.WebviewPanel;
   private readonly disposables: vscode.Disposable[] = [];
 
   constructor(
-    private readonly context: vscode.ExtensionContext,
-    private readonly store: SnippetStore,
-    private readonly isLeader: () => boolean,
-    private readonly targets: () => Promise<BrowserTarget[]>,
-    private readonly leaderRequest: (request: LeaderRequest) => Promise<unknown>,
+    context: vscode.ExtensionContext,
+    store: SnippetStore,
+    isLeader: () => boolean,
+    targets: () => Promise<BrowserTarget[]>,
+    leaderRequest: (request: LeaderRequest) => Promise<unknown>,
   ) {
+    this.context = context;
+    this.store = store;
+    this.isLeader = isLeader;
+    this.targets = targets;
+    this.leaderRequest = leaderRequest;
     this.disposables.push(
       store.onDidChange(() => void this.pushState()),
       store.onDidTransientChange(() => void this.pushState()),

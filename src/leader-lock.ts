@@ -27,6 +27,9 @@ export type LeaderRequest =
     };
 
 export class LeaderLock implements vscode.Disposable {
+  private readonly socketPath: string;
+  private readonly handleRequest: (request: LeaderRequest) => Promise<unknown>;
+  private readonly log: (message: string) => void;
   private readonly listeners = new Set<(isLeader: boolean) => void>();
   private server?: net.Server;
   private retry?: NodeJS.Timeout;
@@ -45,10 +48,14 @@ export class LeaderLock implements vscode.Disposable {
   isLeader = false;
 
   constructor(
-    private readonly socketPath: string,
-    private readonly handleRequest: (request: LeaderRequest) => Promise<unknown>,
-    private readonly log: (message: string) => void = () => undefined,
-  ) {}
+    socketPath: string,
+    handleRequest: (request: LeaderRequest) => Promise<unknown>,
+    log: (message: string) => void = () => undefined,
+  ) {
+    this.socketPath = socketPath;
+    this.handleRequest = handleRequest;
+    this.log = log;
+  }
 
   async start(): Promise<void> {
     await this.tryClaim();

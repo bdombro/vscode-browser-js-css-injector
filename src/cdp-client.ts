@@ -48,6 +48,7 @@ export class CdpClient implements vscode.Disposable {
   /** Target IDs with an attach in flight, so back-to-back events don't attach twice. */
   private readonly attaching = new Set<string>();
   private readonly installQueue = new Map<string, Promise<void>>();
+  private readonly port: number;
   private readonly bootstrap: string;
   private socket?: WebSocket;
   private nextId = 1;
@@ -58,10 +59,8 @@ export class CdpClient implements vscode.Disposable {
   /** Fires when CDP connectivity or the attached tab list changes. */
   readonly onDidChangeStatus = this.statusEmitter.event;
 
-  constructor(
-    private readonly port: number,
-    bootstrapDirectory: vscode.Uri,
-  ) {
+  constructor(port: number, bootstrapDirectory: vscode.Uri) {
+    this.port = port;
     this.bootstrap = readFileSync(vscode.Uri.joinPath(bootstrapDirectory, "bootstrap.js").fsPath, "utf8");
   }
 

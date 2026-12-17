@@ -16,8 +16,12 @@ export class SnippetStore implements vscode.Disposable {
   /** Fires when an open CSS snippet changes before it is saved. */
   readonly onDidTransientChange = this.transientEmitter.event;
 
-  /** @param directory Root folder containing snippet files. */
-  constructor(readonly directory: vscode.Uri) {}
+  /** Root folder containing snippet files. */
+  readonly directory: vscode.Uri;
+
+  constructor(directory: vscode.Uri) {
+    this.directory = directory;
+  }
 
   /** Current parsed snippets compiled into the bundle sent to browser tabs. */
   get bundle(): SnippetBundle {

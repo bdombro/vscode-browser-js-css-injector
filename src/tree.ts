@@ -4,10 +4,12 @@ import type { SnippetStore } from "./store";
 import type { Snippet } from "./types";
 
 export class SnippetTreeProvider implements vscode.TreeDataProvider<Snippet> {
+  private readonly store: SnippetStore;
   private readonly emitter = new vscode.EventEmitter<void>();
   readonly onDidChangeTreeData = this.emitter.event;
 
-  constructor(private readonly store: SnippetStore) {
+  constructor(store: SnippetStore) {
+    this.store = store;
     store.onDidChange(() => this.emitter.fire());
     store.onDidTransientChange(() => this.emitter.fire());
   }

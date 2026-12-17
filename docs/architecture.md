@@ -130,7 +130,7 @@ Above the help panel, a "Test a URL" box takes a URL, or defaults to an open tab
 | `docs/` | This doc and other cross-cutting docs |
 | `justfile` | Developer entrypoint for dependency installation, building, testing, and packaging |
 
-The build uses esbuild to emit the extension host and Node tests as ES modules in `dist/`. The injected bootstrap and manage webview remain standalone browser scripts. `vsce package` produces the `.vsix`.
+The build uses esbuild to emit the extension host as an ES module in `dist/`. The injected bootstrap and manage webview remain standalone browser scripts. `vsce package` produces the `.vsix`.
 
 | Recipe | Does |
 | --- | --- |
@@ -138,8 +138,8 @@ The build uses esbuild to emit the extension host and Node tests as ES modules i
 | `just deps` | Installs locked dependencies with `npm ci` |
 | `just install [insiders\|vscode]` | Runs `just deps` and `just package`, then installs the `.vsix` with `--force`; defaults to Insiders |
 | `just package` | Compiles and writes `browser-js-css-injector.vsix` |
-| `just release <major\|minor\|patch>` | Runs tests, bumps the version, moves `[Unreleased]` notes in [CHANGELOG.md](../CHANGELOG.md) under the dated version, and rebuilds. **Without prompting**, commits all changes, pushes the branch and version tag, and creates a GitHub Release with generated notes. The tag triggers Marketplace publishing. |
-| `just test` | Compiles and runs `node --test` |
+| `just release <major\|minor\|patch>` | Runs `just test` and `just package`, bumps the version, and moves `[Unreleased]` notes in [CHANGELOG.md](../CHANGELOG.md) under the dated version. **Without prompting**, commits all changes, pushes the branch and version tag, and creates a GitHub Release with generated notes. The tag triggers Marketplace publishing. |
+| `just test` | Runs TypeScript tests directly with Node, using a test-only hook for extensionless relative imports |
 | `just typecheck` | Runs `tsc --noEmit` |
 | `just uninstall [insiders\|vscode]` | Uninstalls `btekcc.vscode-browser-js-css-injector`; defaults to Insiders |
 

@@ -10,7 +10,7 @@ export PATH := justfile_directory() + "/node_modules/.bin:" + env_var('PATH')
 _:
   @just --list
 
-# Bundle the extension and its tests into dist/.
+# Bundle the extension into dist/.
 compile:
   node scripts/build.ts
 
@@ -30,13 +30,17 @@ install target="insiders": deps package
 package: compile
   vsce package --allow-missing-repository --out browser-js-css-injector.vsix
 
-# Release major, minor, or patch without prompting: commit all changes, push, tag, and publish.
-release *ARGS:
+# Publish a compiled extension from an OIDC-enabled CI job.
+publish: compile
+  vsce publish --oidc
+
+# Test, package, then release major, minor, or patch without prompting: commit all changes, push, tag, and publish.
+release *ARGS: test package
   node scripts/release.ts {{ARGS}}
 
-# Build and run the Node test suite.
-test: compile
-  node --test dist/test/*.test.js
+# Run the Node tests directly from TypeScript source.
+test:
+  node --import ./scripts/test-resolver.ts --test src/test/*.test.ts
 
 # Check TypeScript types without emitting files.
 typecheck:
