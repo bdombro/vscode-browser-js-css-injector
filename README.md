@@ -43,6 +43,11 @@ just install   # Insiders; or: just install vscode
 
 That runs `npm ci`, packages `browser-js-css-injector.vsix`, and installs it with `--force`, so rerun it to upgrade. `just` with no arguments lists the other tasks.
 
+## Add-ons
+
+[Browser Dark Mode](https://github.com/bdombro/vscode-browser-dark-mode) is a separate VS Code extension that uses this injector to run Dark Reader. Install add-ons in VS Code, not in the snippets folder. Each add-on provides its own commands and can keep settings under `~/.config/vscode-browser-injector/extensions/`. A **user** override of `browserInjector.snippetsDir` moves that root too.
+
+Unlike ordinary JS snippets, add-ons can undo their changes in open tabs. See [Writing an add-on](docs/architecture.md#writing-an-add-on) for the extension API.
 
 ## Managing snippets
 
@@ -103,12 +108,6 @@ Add `@disabled` to the header to turn a snippet off and keep the file. Delete th
 ### Keep them in git
 
 Set `browserInjector.snippetsDir` to a folder in a repo. Every window shares that folder, so your snippets get history and sync between machines.
-
-## Add-ons
-
-[Browser Dark Mode](https://github.com/bdombro/vscode-browser-dark-mode) is a separate VS Code extension that uses this injector to run Dark Reader. Install add-ons in VS Code, not in the snippets folder. Each add-on provides its own commands and can keep settings under `~/.config/vscode-browser-injector/extensions/`. A **user** override of `browserInjector.snippetsDir` moves that root too.
-
-Unlike ordinary JS snippets, add-ons can undo their changes in open tabs. See [Writing an add-on](docs/architecture.md#writing-an-add-on) for the extension API.
 
 ## Things to know
 

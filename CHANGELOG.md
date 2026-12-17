@@ -5,6 +5,10 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-17
+
+- Move add-on information above snippet management in the README.
+
 ## [0.2.0] - 2026-12-17
 
 - Let companion VS Code extensions register live content scripts and keep user configuration alongside snippets.
